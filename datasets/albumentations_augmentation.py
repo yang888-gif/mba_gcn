@@ -342,89 +342,14 @@ class EndoscopeAugmentationCustom:
         self.norm_std = norm_std or DEFAULT_IMAGENET_STD
         self.seed = seed
 
-        if mode == 'train':
-            self.transform = self._get_train_transform()
-        else:
-            self.transform = self._get_val_transform()
-
-    def _get_train_transform(self):
-        from .endoscope_augmentation import EndoscopeAugmentation as CustomAug
-        self.custom_aug = CustomAug(seed=self.seed)
-
-        transforms_list = []
-
-        if self.use_clahe:
-            transforms_list.append(A.CLAHE(clip_limit=2.0, tile_grid_size=(8, 8), p=0.5))
-
-        transforms_list.extend([
-            A.HorizontalFlip(p=0.5),
-            A.VerticalFlip(p=0.5),
-            A.Rotate(limit=90, p=0.5),
-            A.ShiftScaleRotate(
-                shift_limit=0.1,
-                scale_limit=0.1,
-                rotate_limit=30,
-                border_mode=0,
-                p=0.3
-            ),
-        ])
-
-        transforms_list.extend([
-            A.ColorJitter(
-                brightness=0.2,
-                contrast=0.2,
-                saturation=0.2,
-                hue=0.1,
-                p=0.8
-            ),
-            A.GaussianBlur(blur_limit=(3, 7), p=0.2),
-            A.GaussNoise(var_limit=(10.0, 50.0), p=0.15),
-        ])
-
-        transforms_list.append(
-            A.CoarseDropout(
-                max_holes=4,
-                max_height=32,
-                max_width=32,
-                min_holes=1,
-                min_height=16,
-                min_width=16,
-                fill_value=0,
-                p=0.2
-            )
+        # 使用标准的 EndoscopeAugmentation
+        self.augmentation = EndoscopeAugmentation(
+            image_size=image_size,
+            mode=mode,
+            use_clahe=use_clahe,
+            norm_mean=norm_mean,
+            norm_std=norm_std
         )
-
-        transforms_list.extend([
-            A.Resize(height=self.image_size, width=self.image_size),
-            A.Normalize(
-                mean=self.norm_mean,
-                std=self.norm_std,
-                max_pixel_value=255.0,
-                p=1.0
-            ),
-            ToTensorV2(),
-        ])
-
-        return A.Compose(transforms_list)
-
-    def _get_val_transform(self):
-        transforms_list = []
-
-        if self.use_clahe:
-            transforms_list.append(A.CLAHE(clip_limit=2.0, tile_grid_size=(8, 8), p=0.2))
-
-        transforms_list.extend([
-            A.Resize(height=self.image_size, width=self.image_size),
-            A.Normalize(
-                mean=self.norm_mean,
-                std=self.norm_std,
-                max_pixel_value=255.0,
-                p=1.0
-            ),
-            ToTensorV2(),
-        ])
-
-        return A.Compose(transforms_list)
 
     def __call__(self, image, mask=None):
         if self.mode == 'train' and hasattr(self, 'custom_aug'):

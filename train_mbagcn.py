@@ -85,7 +85,7 @@ def train_epoch(model, dataloader, optimizer, device, criterion, scaler=None, us
             adj = None
 
         if scaler is not None:
-            with torch.amp.autocast('cuda'):
+            with torch.amp.autocast(device_type=device.type):
                 outputs = model(images, adj)
                 loss = criterion(outputs, masks)
             scaler.scale(loss).backward()
