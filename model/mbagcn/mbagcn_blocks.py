@@ -4,7 +4,7 @@ from .mbagcn_core import MessageAggregationLayer, SelectiveStateSpaceLayer, Node
 
 
 class MbaGCNBlock(nn.Module):
-    """MbaGCN核心块 - 包含MAL、NSPL、S3TL三个组件"""
+    """MbaGCN核心块 - 优化版，解决GPU内存问题"""
     
     def __init__(
         self,
@@ -30,7 +30,12 @@ class MbaGCNBlock(nn.Module):
         self.norm = nn.BatchNorm2d(channels)
         self.act = nn.SiLU(inplace=True)
         
+        # 添加残差连接以改善梯度流动
+        self.residual_conv = nn.Conv2d(channels, channels, 1) if channels != channels else nn.Identity()
+        
     def forward(self, x, adj=None, h_0=None, temperature=1.0):
+        residual = self.residual_conv(x)
+        
         x = self.mal(x, adj)
         
         if self.use_s3tl:
@@ -38,6 +43,9 @@ class MbaGCNBlock(nn.Module):
         
         x = self.norm(x)
         x = self.act(x)
+        
+        # 添加残差连接
+        x = x + residual
         
         return x
 

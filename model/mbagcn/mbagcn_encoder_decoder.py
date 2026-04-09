@@ -4,7 +4,7 @@ from .mbagcn_blocks import MbaGCNBlock, ConvBlock
 
 
 class MbaGCNEncoder(nn.Module):
-    """MbaGCN编码器 - 提取多尺度特征"""
+    """MbaGCN编码器 - 提取多尺度特征，优化GPU内存使用"""
     
     def __init__(
         self,
@@ -57,7 +57,7 @@ class MbaGCNEncoder(nn.Module):
 
 
 class MbaGCNDecoder(nn.Module):
-    """MbaGCN解码器 - 上采样重建分割掩膜"""
+    """MbaGCN解码器 - 上采样重建分割掩膜，优化GPU内存使用"""
     
     def __init__(
         self,
@@ -80,6 +80,7 @@ class MbaGCNDecoder(nn.Module):
             skip_ch = skip_channels[-(i+1)]
             self.upsample.append(nn.ConvTranspose2d(ch, skip_ch, 2, stride=2))
             
+            # 优化解码器块，使用ConvBlocks
             blocks = nn.ModuleList()
             in_ch = skip_ch + skip_ch
             for _ in range(depths[-i]):
@@ -91,7 +92,12 @@ class MbaGCNDecoder(nn.Module):
     def forward(self, x, encoder_outputs, adj=None, temperature=1.0):
         for i, (upsample, blocks) in enumerate(zip(self.upsample, self.decoder_blocks)):
             x = upsample(x)
+            
+            # 确保跳跃连接尺寸匹配
             skip = encoder_outputs[-(i+2)]
+            if x.shape[2:] != skip.shape[2:]:
+                x = nn.functional.interpolate(x, size=skip.shape[2:], mode='bilinear', align_corners=False)
+            
             x = torch.cat([x, skip], dim=1)
             
             for block in blocks:

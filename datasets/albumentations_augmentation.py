@@ -331,7 +331,7 @@ class HeavyEndoscopeAugmentation:
 
 
 class EndoscopeAugmentationCustom:
-    """集成 endoscope_augmentation.py 中的自定义增强"""
+    """集成自定义增强的内镜数据增强 - 与 EndoscopeAugmentation 功能相同"""
 
     def __init__(self, image_size=256, mode='train', use_clahe=True,
                  norm_mean=None, norm_std=None, seed=None):
@@ -352,20 +352,7 @@ class EndoscopeAugmentationCustom:
         )
 
     def __call__(self, image, mask=None):
-        if self.mode == 'train' and hasattr(self, 'custom_aug'):
-            if random.random() > 0.5:
-                image = self.custom_aug.augment(image)
-
-        if mask is not None:
-            mask = (mask > 127).astype(np.uint8)
-            transformed = self.transform(image=image, mask=mask)
-            return {
-                'image': transformed['image'],
-                'mask': transformed['mask'].float().unsqueeze(0)
-            }
-        else:
-            transformed = self.transform(image=image)
-            return {'image': transformed['image']}
+        return self.augmentation(image, mask)
 
 
 class TestTimeAugmentation:

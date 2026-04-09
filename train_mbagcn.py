@@ -137,7 +137,9 @@ def validate_epoch(model, dataloader, device, criterion, use_adj=True):
 
 
 def main(args):
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    device = torch.device('mps' if torch.backends.mps.is_available() 
+                         else 'cuda' if torch.cuda.is_available() 
+                         else 'cpu')
     print(f'Using device: {device}')
 
     model = UMambaGCN(
@@ -154,8 +156,8 @@ def main(args):
     print(f'Model: UMambaGCN')
     print(f'Parameters: {sum(p.numel() for p in model.parameters()):,}')
 
-    use_amp = args.use_amp and device.type == 'cuda'
-    scaler = torch.amp.GradScaler('cuda') if use_amp else None
+    use_amp = args.use_amp and device.type in ['cuda', 'mps']
+    scaler = torch.amp.GradScaler(device.type) if use_amp else None
     if use_amp:
         print('Mixed precision training enabled')
 
